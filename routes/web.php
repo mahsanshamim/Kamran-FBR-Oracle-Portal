@@ -3,10 +3,15 @@
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\SalesController;
+use App\Http\Controllers\AuthController;
 
-Route::get('/', [SalesController::class, 'index'])->name('sales.index');
-Route::post('/api/search-invoice', [SalesController::class, 'search']);
-Route::post('/api/post-to-fbr', [SalesController::class, 'postToFbrApi']);
+Route::get('/', [AuthController::class, 'showLogin'])->name('login');
+Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
+Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+Route::get('/sales', [SalesController::class, 'index'])->name('sales.index');
+Route::post('/api/search-invoice', [SalesController::class, 'search'])->name('sales.search');
+Route::post('/api/post-to-fbr', [SalesController::class, 'postToFbrApi'])->name('sales.postToFbr');
 Route::get('/print-invoice', [SalesController::class, 'print'])->name('sales.print');
 
 

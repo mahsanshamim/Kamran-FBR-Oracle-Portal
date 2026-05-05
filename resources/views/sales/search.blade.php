@@ -469,6 +469,13 @@
             <div>
                 <h1><i class="bi bi-receipt-cutoff"></i> FBR Invoice Portal</h1>
             </div>
+            <div class="d-flex align-items-center gap-2">
+                <span class="text-muted">Welcome, {{ session('user_name', 'User') }}</span>
+                <form action="{{ route('logout') }}" method="POST" style="margin:0;">
+                    @csrf
+                    <button type="submit" class="btn btn-outline-secondary btn-sm">Logout</button>
+                </form>
+            </div>
             <p>Search and view sale invoices</p>
         </div>
 

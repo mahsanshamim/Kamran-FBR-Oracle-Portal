@@ -78,7 +78,7 @@
       <div class="main-card">
         <div class="header-section d-flex justify-content-between align-items-center flex-wrap gap-3">
           <div>
-            <a href="/" class="btn btn-light btn-sm btn-back mb-3"><i class="bi bi-arrow-left"></i> Back to list</a>
+            <a href="{{ route('sales.index') }}" class="btn btn-light btn-sm btn-back mb-3"><i class="bi bi-arrow-left"></i> Back to list</a>
             <h1 class="h4 mb-1"><i class="bi bi-file-earmark-text"></i> Invoice Detail</h1>
             <p class="mb-0 opacity-75">Invoice #{{ $header['inv_no'] ?? $header['INV_NO'] ?? 'N/A' }}</p>
           </div>

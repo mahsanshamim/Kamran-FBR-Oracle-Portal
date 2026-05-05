@@ -9,13 +9,31 @@ use Illuminate\Support\Facades\Log;
 
 class SalesController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        if ($redirect = $this->requireLogin($request)) {
+            return $redirect;
+        }
+
         return view('sales.search');
+    }
+
+    private function requireLogin(Request $request, bool $jsonResponse = false)
+    {
+        if (!$request->session()->has('user_id')) {
+            return $jsonResponse
+                ? response()->json(['success' => false, 'error' => 'Unauthenticated.'], 401)
+                : redirect()->route('login');
+        }
+
+        return null;
     }
 
     public function print(Request $request)
     {
+        if ($redirect = $this->requireLogin($request)) {
+            return $redirect;
+        }
         $invoiceNo = trim((string) $request->input('invoice_no', ''));
 
         if ($invoiceNo === '') {
@@ -172,6 +190,10 @@ class SalesController extends Controller
 
     public function search(Request $request)
     {
+        if ($redirect = $this->requireLogin($request, true)) {
+            return $redirect;
+        }
+
         $invoiceNo = trim((string) $request->input('invoice_no', ''));
 
         if ($invoiceNo === '') {
@@ -702,6 +724,10 @@ class SalesController extends Controller
 
     public function postToFbrApi(Request $request)
     {
+        if ($redirect = $this->requireLogin($request, true)) {
+            return $redirect;
+        }
+
         $invoiceNo = trim((string) $request->input('invoice_no', ''));
         $traceId = 'fbr_' . str_replace('.', '', uniqid('', true));
 
