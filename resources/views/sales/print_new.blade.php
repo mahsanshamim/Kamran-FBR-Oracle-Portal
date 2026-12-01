@@ -69,6 +69,24 @@
             margin: 7px 0;
         }
 
+        .header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .header-left {
+            flex: 1 1 auto;
+        }
+
+        .header-right {
+            width: 120px;
+            display: flex;
+            align-items: flex-start;
+            justify-content: flex-end;
+        }
+
         .print-error {
             margin: 8px 0 10px 0;
             padding: 8px 10px;
@@ -266,9 +284,23 @@
 
     <div class="invoice-container">
         <!-- Header -->
-        <p class="header-title">SALIM WINDING WORKS</p>
-        <p class="header-address">{{ $saleMaster['buy_add1'] ?? 'N/A' }}</p>
-        <p class="header-contact"><strong>NTN/CNIC: 0273063-4</strong></p>
+        <div class="header-row">
+            <div class="header-left">
+                <p class="header-title">SALIM WINDING WORKS</p>
+                <p class="header-address">{{ $saleMaster['hsp_desc'] ?? 'N/A' }}, {{ $saleMaster['buy_add1'] }}</p>
+                <p class="header-contact"><strong>NTN/CNIC: 0273063-4</strong></p>
+            </div>
+            <div class="header-right">
+                <div class="fbr-qr">
+                    <div class="fbr-digital-block">
+                        <img src="{{ asset('fbr_digital.png') }}" alt="FBR Digital" class="fbr-digital-img">
+                    </div>
+                    <div class="fbr-qr-block">
+                        <img src="{{ $qrUrl }}" alt="FBR Invoice QR Code">
+                    </div>
+                </div>
+            </div>
+        </div>
         @if (!empty($printError))
             <div class="print-error">{{ $printError }}</div>
         @endif
@@ -280,37 +312,35 @@
         <!-- Buyer Info and Invoice Details -->
         <table class="buyer-info">
             <tr>
-                <td style="width: 70%;">
-                    <p class="buyer-label">BUYER</p>
-                    <p class="buyer-field"><strong>Name:</strong> {{ $saleMaster['name'] ?? 'N/A' }}</p>
-                    <p class="buyer-field"><strong>Address:</strong> {{ $saleMaster['add1'] ?? 'N/A' }}</p>
+                <td style="width: 50%;">
+                    <p class="buyer-label">Buyer Information</p><br>
+                    <p class="buyer-field"> {{ $saleMaster['name'] ?? 'N/A' }}</p>
+                    <p class="buyer-field">{{ $saleMaster['add1'] ?? 'N/A' }}</p>
                     {{-- <p class="buyer-field"><strong>Phone:</strong> {{ $saleMaster['cellno'] ?? 'N/A' }}</p> --}}
-                    
-                    <p class="buyer-field"><strong>CNIC/NTN:</strong> {{ $saleMaster['filer'] == 'F' ? $saleMaster['ntn'] : $saleMaster['nic'] }}</p>
+
+
+                    <p class="buyer-field"><strong>CNIC/NTN:</strong>
+                        {{ $saleMaster['ntn'] != '' ? $saleMaster['ntn'] : $saleMaster['nic'] }}</p>
+                    <p class="buyer-field"><strong>Status:</strong> Registered</p>
                 </td>
-                <td style="width: 30%;">
+                <td style="width: 50%;">
                     <p class="invoice-details">
-                        <strong>Invoice Date:</strong>
-                        {{ !empty($saleMaster['sal_insert_dt'] ?? null) ? date('d-M-Y H:i:s', strtotime($saleMaster['sal_insert_dt'])) : 'N/A' }}<br>
-                        <strong>Invoice No:</strong> {{ $saleMaster['pp'] ?? 'A' }}-{{  $saleMaster['sal_cd'] ?? 'N/A' }}<br>
-                        <strong>FBR Invoice No:</strong><br>
-                        {{ $saleMaster['fbr_inv'] != '' ? $fbrInvoiceNo : 'N/A' }}
-                    </p>
-                    <div class="fbr-qr">
-                        <div class="fbr-qr-block">
-                            <img src="{{ $qrUrl }}" alt="FBR Invoice QR Code">
-                        </div>
-                        <div class="fbr-digital-block">
-                            <img src="{{ asset('fbr_digital.png') }}" alt="FBR Digital" class="fbr-digital-img">
-                        </div>
-                    </div>
+                    <p class="buyer-label">Invoice Information</p> <br>
+                    <strong>Invoice No:</strong>
+                    {{ $saleMaster['p_code'] ?? 'A' }}-{{ $saleMaster['sal_cd'] ?? 'N/A' }}<br>
+                    <strong>FBR Invoice No:</strong>
+                    {{ $saleMaster['fbr_inv'] != '' ? $fbrInvoiceNo : 'N/A' }}<br>
+                    <strong>Date & Time:</strong>
+                    {{ !empty($saleMaster['sal_insert_dt'] ?? null) ? date('d-M-Y H:i:s', strtotime($saleMaster['sal_insert_dt'])) : 'N/A' }}<br>
+                    <strong>Sales type:</strong> Goods at standard rate</p>
+                    {{-- QR moved to header top-right --}}
                 </td>
             </tr>
         </table>
         <!-- Status Row -->
         <table>
-            <tr class="status-row">
-                <td style="width: 25%;"><strong>Status:</strong> Registered</td>
+            <tr class="status-row"><strong></strong>
+                <td style="width: 25%;"></td>
                 <td style="width: 11%;"></td>
                 <td style="width: 8%;"></td>
                 <td style="width: 10%;"></td>
@@ -329,7 +359,8 @@
                 <tr>
                     <th style="width: 24%;">Description</th>
                     <th style="width: 11%;">HS CODE</th>
-                    <th style="width: 8%;" class="text-center">QTY</th>
+                    <th style="width: 8%;" class="text-center">PCs</th>
+                    <th style="width: 8%;" class="text-center">KG</th>
                     <th style="width: 10%;" class="text-center">RATE</th>
                     <th style="width: 11%;" class="text-right">AMT(Ex ST)</th>
                     <th style="width: 12%;" class="text-right">SALES TAX</th>
@@ -348,16 +379,18 @@
                     $totalFTax = 0;
                     $totalFed = 0;
                     $grandTotal = 0;
+                    $totalSaldQty = 0;
                 @endphp
 
                 @foreach ($saleDetails as $detail)
                     @php
+                        $sald_qty = $detail['sald_qty'] ?? 0;
                         $qty = $detail['total_qty2'] ?? 0;
                         $rate = $detail['max_price2'] ?? 0;
                         $amt = $detail['total_amount2'] ?? 0;
                         $tax = $detail['tax2'] ?? 0;
                         $extTax = $detail['total_tax2'] ?? 0;
-                        $fTax =$detail['total_atax2'] ?? 0;
+                        $fTax = $detail['total_atax2'] ?? 0;
                         $fed = 0;
                         $total = $detail['total_aftertax2'] ?? 0;
 
@@ -368,16 +401,18 @@
                         $totalFTax += $fTax;
                         $totalFed += $fed;
                         $grandTotal += $total;
+                        $totalSaldQty += $sald_qty;
                     @endphp
                     <tr>
                         <td>
                             <p class="item-desc">{{ $detail['prod_desc'] ?? 'N/A' }}</p>
-                            <p class="item-unit"><strong>Unit:</strong></p>
+                            {{-- <p class="item-unit"><strong>Unit:</strong></p>
                             <p class="item-unit">{{ $detail['uom2'] ?? 'KG' }}</p>
                             <p class="item-unit"><strong>Sale type:</strong></p>
-                            <p class="item-unit">Goods at standard rate (default)</p>
+                            <p class="item-unit">Goods at standard rate (default)</p> --}}
                         </td>
                         <td>{{ $detail['hs_code'] ?? '' }}</td>
+                        <td class="text-right">{{ number_format($sald_qty, 2) }}</td>
                         <td class="text-right">{{ number_format($qty, 2) }}</td>
                         <td class="text-right">{{ number_format($rate, 4) }}</td>
                         <td class="text-right">{{ number_format($amt, 2) }}</td>
@@ -391,8 +426,11 @@
 
                 <!-- Total Row -->
                 <tr class="total-row">
-                    <td colspan="3"></td>
+                    <td colspan="1"></td>
                     <td class="text-center"><strong>Total</strong></td>
+                    <td class="text-right"><strong>{{ number_format($totalSaldQty, 2) }}</strong></td>
+                    <td class="text-right"><strong>{{ number_format($totalQty, 2) }}</strong></td>
+                    <td class="text-center"><strong></strong></td>
                     <td class="text-right"><strong>{{ number_format($totalAmt, 2) }}</strong></td>
                     <td class="text-right"><strong>{{ number_format($totalTax, 2) }}</strong></td>
                     <td class="text-center"><strong>{{ number_format($totalFTax, 2) }}</strong></td>

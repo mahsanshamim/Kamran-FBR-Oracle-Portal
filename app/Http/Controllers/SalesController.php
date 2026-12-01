@@ -22,7 +22,33 @@ class SalesController extends Controller
             return response('Invoice number is required.', 400);
         }
 
+        // Use logged-in user's hsp_code from session; fallback to '002' if not set
+        $hspCode = $request->session()->get('hsp_code');
+        if (empty($hspCode)) {
+            $hspCode = '002';
+            Log::warning('hsp_code not found in session; falling back to 002 for print', ['invoice' => $invoiceNo]);
+        }
+
+        $hspCode = null;
         try {
+            // Use session hsp_code (fallback to '002')
+            $hspCode = $request->session()->get('hsp_code');
+            if (empty($hspCode)) {
+                $hspCode = '002';
+                Log::warning('hsp_code not found in session; falling back to 002 for search', ['invoice' => $invoiceNo]);
+            }
+            // Use session hsp_code (fallback to '002')
+            $hspCode = $request->session()->get('hsp_code');
+            if (empty($hspCode)) {
+                $hspCode = '002';
+                Log::warning('hsp_code not found in session; falling back to 002 for search', ['invoice' => $invoiceNo]);
+            }
+            // Use session hsp_code (fallback to '002')
+            $hspCode = $request->session()->get('hsp_code');
+            if (empty($hspCode)) {
+                $hspCode = '002';
+                Log::warning('hsp_code not found in session; falling back to 002 for search', ['invoice' => $invoiceNo]);
+            }
             $sql = "SELECT h.hsp_code, h.hsp_desc, a.sal_cd, a.sal_date, a.cus_cd, c.cmp_desc,
                            a.ntn, a.strn, a.name, a.nic, a.nicname, a.fname, a.pr,
                            b.prod_cd, d.prod_desc, b.shadow_cd, e.prodd_desc,
@@ -43,8 +69,8 @@ class SalesController extends Controller
                       AND b.prod_cd = e.prodd_cd
                       AND d.prod_cd = e.prodd_cd
                       AND a.hsp_code = h.hsp_code
-                      AND a.hsp_code = '002'
-                      AND b.hsp_code = '002'
+                                            AND a.hsp_code = :hsp_code
+                                            AND b.hsp_code = :hsp_code
                     GROUP BY h.hsp_code, h.hsp_desc, a.sal_cd, a.sal_date, a.cus_cd, c.cmp_desc,
                              a.ntn, a.strn, a.name, a.nic, a.nicname, a.fname,
                              b.prod_cd, b.shadow_cd, d.prod_desc, e.prodd_desc,
@@ -58,7 +84,8 @@ class SalesController extends Controller
             $results = [];
             foreach ($invoiceCandidates as $candidate) {
                 $results = DB::connection('oracle')->select($sql, [
-                    'sal_cd' => $candidate
+                    'sal_cd' => $candidate,
+                    'hsp_code' => $hspCode,
                 ]);
 
                 if (!empty($results)) {
@@ -192,15 +219,16 @@ class SalesController extends Controller
                       AND b.prod_cd = e.prodd_cd
                       AND d.prod_cd = e.prodd_cd
                       AND a.hsp_code = h.hsp_code
-                      AND a.hsp_code = '002'
-                      AND b.hsp_code = '002'
+                      AND a.hsp_code = :hsp_code
+                      AND b.hsp_code = :hsp_code
                     GROUP BY h.hsp_code, h.hsp_desc, a.sal_cd, a.sal_date, a.cus_cd, c.cmp_desc,
                              a.ntn, a.strn, a.name, a.nic, a.nicname, a.fname,
                              b.prod_cd, b.shadow_cd, d.prod_desc, e.prodd_desc, d.hs_code,
                              b.uom2, b.desc2";
 
             $results = DB::connection('oracle')->select($sql, [
-                'sal_cd' => $invoiceNo
+                'sal_cd' => $invoiceNo,
+                'hsp_code' => $hspCode,
             ]);
 
             if (empty($results)) {
@@ -278,6 +306,13 @@ class SalesController extends Controller
             'invoice_no' => $inv_no,
         ]);
 
+        // Use session hsp_code (fallback to '002')
+        $hspCode = session('hsp_code');
+        if (empty($hspCode)) {
+            $hspCode = '002';
+            Log::warning('hsp_code not found in session; falling back to 002 for postToFBR', ['invoice' => $inv_no]);
+        }
+
         // Validate STRN and already-posted state before sending to FBR
         $checkResult = DB::connection('oracle')->select(
             "SELECT STRN FROM mas_sal_mst3 WHERE INV_NO = :inv_no",
@@ -343,15 +378,16 @@ class SalesController extends Controller
                       AND b.prod_cd = e.prodd_cd
                       AND d.prod_cd = e.prodd_cd
                       AND a.hsp_code = h.hsp_code
-                      AND a.hsp_code = '002'
-                      AND b.hsp_code = '002'
+                      AND a.hsp_code = :hsp_code
+                      AND b.hsp_code = :hsp_code
                     GROUP BY h.hsp_code, h.hsp_desc, a.sal_cd, a.sal_date, a.cus_cd, c.cmp_desc,
                              a.ntn, a.strn, a.name, a.nic, a.nicname, a.fname,
                              b.prod_cd, b.shadow_cd, d.prod_desc, e.prodd_desc, d.hs_code,
                              b.uom2, b.desc2";
 
         $results = DB::connection('oracle')->select($sql, [
-            'sal_cd' => $inv_no
+            'sal_cd' => $inv_no,
+            'hsp_code' => $hspCode,
         ]);
 
         Log::info('FBR POST invoice rows fetched', [

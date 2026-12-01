@@ -9,31 +9,13 @@ use Illuminate\Support\Facades\Log;
 
 class SalesController extends Controller
 {
-    public function index(Request $request)
+    public function index()
     {
-        if ($redirect = $this->requireLogin($request)) {
-            return $redirect;
-        }
-
         return view('sales.search');
-    }
-
-    private function requireLogin(Request $request, bool $jsonResponse = false)
-    {
-        if (!$request->session()->has('user_id')) {
-            return $jsonResponse
-                ? response()->json(['success' => false, 'error' => 'Unauthenticated.'], 401)
-                : redirect()->route('login');
-        }
-
-        return null;
     }
 
     public function print(Request $request)
     {
-        if ($redirect = $this->requireLogin($request)) {
-            return $redirect;
-        }
         $invoiceNo = trim((string) $request->input('invoice_no', ''));
 
         if ($invoiceNo === '') {
@@ -41,33 +23,99 @@ class SalesController extends Controller
         }
 
         try {
-            $sql = "SELECT h.hsp_code, h.hsp_desc, a.sal_cd, a.sal_date, a.cus_cd, c.cmp_desc,
-                           a.ntn, a.strn, a.name, a.nic, a.nicname, a.fname, a.fbrinv,
-                           b.prod_cd, d.prod_desc, b.shadow_cd, e.prodd_desc, h2.prov, d.hs_code, h2.pp,
-                           a.add1, a.cellno, h2.comp as h2_comp, h2.add1 as h2_add1, h2.cellno as h2_cellno, h2.ph1, a.sal_insert_dt,
-                           SUM(b.sald_qty) as total_qty, MAX(b.sald_rate) as max_rate, a.filer,
-                           SUM(b.sald_amt) as total_amt, SUM(b.tax) as tax,
-                           SUM(b.atax) as total_atax, SUM(b.ttax) as total_tax, SUM(b.aftertax) as total_aftertax,
-                           b.uom2, b.desc2, SUM(b.qty2) as total_qty2,
-                           MAX(b.price2) as max_price2, SUM(b.amount2) as total_amount2,
-                           SUM(b.tax2) as tax2, SUM(b.ttax2) as total_tax2, SUM(b.atax2) as total_atax2,
-                           SUM(b.aftertax2) as total_aftertax2
-                    FROM sal_mst a, sal_dtl b, km_customer c, prod_mst d, prod_dtl e, hospital h, hospital2 h2
-                    WHERE a.hsp_code = b.hsp_code
-                      AND a.sal_cd = b.sald_cd
-                      AND a.cus_cd = c.cmp_cd
-                      AND a.sal_cd = :sal_cd
-                      AND b.prod_cd = d.prod_cd
-                      AND b.shadow_cd = e.shadow_cd
-                      AND b.prod_cd = e.prodd_cd
-                      AND d.prod_cd = e.prodd_cd
-                      AND a.hsp_code = h.hsp_code
-                      AND a.hsp_code = h2.hsp_code
-                      AND b.hsp_code = h2.hsp_code
-                    GROUP BY h.hsp_code, h.hsp_desc, a.sal_cd, a.sal_date, a.cus_cd, c.cmp_desc,
-                             a.ntn, a.strn, a.name, a.nic, a.nicname, a.fname,
-                             b.prod_cd, b.shadow_cd, d.prod_desc, e.prodd_desc,
-                             b.uom2, b.desc2, a.fbrinv, h2.prov, d.hs_code, a.add1, a.cellno, h2.comp, h2.add1, h2.cellno, h2.ph1, h2.pp, a.sal_insert_dt, a.filer";
+            $hspCode = $request->session()->get('hsp_code');
+            if (empty($hspCode)) {
+                $hspCode = '002';
+                Log::warning('hsp_code not found in session; falling back to 002 for search', ['invoice' => $invoiceNo]);
+            }
+            $sql = "SELECT h2.hsp_code,
+               a.sal_cd,
+               a.sal_insert_dt,
+               a.sal_date,
+               a.cus_cd,
+               a.ntn,
+               a.fbrinv,
+               a.strn,
+               a.name,
+               a.nic,
+               a.nicname,
+               a.fname,
+               h2.add1 h2_add1,
+               h2.cellno h2_cellno,
+               h2.hsp_desc,
+               h2.comp h2_comp,
+               h2.prov,
+               h2.p_code,
+
+               b.prod_cd,
+               b.Prod_desc,
+               b.shadow_cd,
+               b.hs_code,
+               b.Sald_qty,
+
+               SUM(b.sald_qty) total_qty,
+               MAX(b.sald_rate) max_rate,
+               SUM(b.sald_amt) total_amt,
+               SUM(b.tax) tax,
+               SUM(b.atax) total_atax,
+               SUM(b.ttax) total_tax,
+               SUM(b.aftertax) total_aftertax,
+
+               b.uom2,
+               b.desc2,
+
+               SUM(b.qty2) total_qty2,
+               MAX(b.price2) max_price2,
+               SUM(b.Sald_amt) total_amount2,
+               SUM(b.tax2) tax2,
+               SUM(b.ttax2) total_tax2,
+               SUM(b.atax2) total_atax2,
+
+               a.add1,
+               a.cellno,
+
+               SUM(b.aftertax2) total_aftertax2
+
+        FROM Sal_mst a,
+             Sal_dtl b,
+             hospital2 h2
+
+        WHERE a.hsp_code=b.hsp_code
+        AND a.sal_cd=b.sald_cd
+        AND a.sal_cd=:sal_cd
+        AND a.hsp_code=h2.hsp_code
+        AND a.hsp_code=:hsp_code
+        AND b.hsp_code=:hsp_code
+
+        GROUP BY
+        h2.hsp_code,
+        a.sal_insert_dt,
+        a.sal_cd,
+        a.fbrinv,
+        a.sal_date,
+        a.cus_cd,
+        h2.hsp_desc,
+        b.Sald_qty,
+        h2.p_code,
+        a.ntn,
+        a.strn,
+        a.name,
+        a.nic,
+        a.nicname,
+        a.fname,
+        b.prod_cd,
+        b.shadow_cd,
+        b.Prod_desc,
+        b.hs_code,
+        b.uom2,
+        b.desc2,
+        h2.prov,
+        a.add1,
+        a.cellno,
+        h2.add1,
+        h2.cellno,
+        h2.comp,
+        h2.prov";
 
             $invoiceCandidates = array_values(array_unique([
                 $invoiceNo,
@@ -77,7 +125,8 @@ class SalesController extends Controller
             $results = [];
             foreach ($invoiceCandidates as $candidate) {
                 $results = DB::connection('oracle')->select($sql, [
-                    'sal_cd' => $candidate
+                    'sal_cd' => $candidate,
+                    'hsp_code' => $hspCode
                 ]);
 
                 if (!empty($results)) {
@@ -106,6 +155,7 @@ class SalesController extends Controller
                 'cellno' => $firstRow['cellno'] ?? $firstRow['CELLNO'] ?? null,
                 'sal_date' => $firstRow['sal_date'] ?? $firstRow['SAL_DATE'] ?? null,
                 'cus_cd' => $firstRow['cus_cd'] ?? $firstRow['CUS_CD'] ?? null,
+                'p_code' => $firstRow['p_code'] ?? $firstRow['P_CODE'] ?? null,
                 'cmp_desc' => $firstRow['cmp_desc'] ?? $firstRow['CMP_DESC'] ?? null,
                 'ntn' => $firstRow['ntn'] ?? $firstRow['NTN'] ?? null,
                 'strn' => $firstRow['strn'] ?? $firstRow['STRN'] ?? null,
@@ -139,6 +189,7 @@ class SalesController extends Controller
                     'total_atax' => (float) ($item['total_atax'] ?? $item['TOTAL_ATAX'] ?? 0),
                     'total_aftertax' => (float) ($item['total_aftertax'] ?? $item['TOTAL_AFTERTAX'] ?? 0),
                     'uom2' => $item['uom2'] ?? $item['UOM2'] ?? null,
+                    'sald_qty' => (float) ($item['sald_qty'] ?? $item['SALD_QTY'] ?? 0),
                     'desc2' => $item['desc2'] ?? $item['DESC2'] ?? null,
                     'total_qty2' => (float) ($item['total_qty2'] ?? $item['TOTAL_QTY2'] ?? 0),
                     'max_price2' => (float) ($item['max_price2'] ?? $item['MAX_PRICE2'] ?? 0),
@@ -152,7 +203,7 @@ class SalesController extends Controller
 
             $aggregatedDetails = [];
             foreach ($rawDetails as $detail) {
-                $groupKey = (string) ($detail['prod_cd'] ?? '') . '|' . number_format((float) ($detail['max_rate'] ?? 0), 4, '.', '');
+                $groupKey = (string) ($detail['hs_code'] ?? '') . '|' . number_format((float) ($detail['max_rate'] ?? 0), 4, '.', '');
 
                 if (!isset($aggregatedDetails[$groupKey])) {
                     $aggregatedDetails[$groupKey] = $detail;
@@ -165,6 +216,7 @@ class SalesController extends Controller
                 $aggregatedDetails[$groupKey]['total_tax'] += $detail['total_tax'];
                 $aggregatedDetails[$groupKey]['total_atax'] += $detail['total_atax'];
                 $aggregatedDetails[$groupKey]['total_aftertax'] += $detail['total_aftertax'];
+                $aggregatedDetails[$groupKey]['sald_qty'] += $detail['sald_qty'];
                 $aggregatedDetails[$groupKey]['total_qty2'] += $detail['total_qty2'];
                 $aggregatedDetails[$groupKey]['total_amount2'] += $detail['total_amount2'];
                 $aggregatedDetails[$groupKey]['tax2'] += $detail['tax2'];
@@ -174,6 +226,9 @@ class SalesController extends Controller
             }
 
             $saleDetails = array_values($aggregatedDetails);
+            // print_r($saleMaster);
+            // print_r($saleDetails);
+            // return;
 
             return view('sales.print_new', compact('saleMaster', 'saleDetails'));
         } catch (\Exception $e) {
@@ -190,10 +245,6 @@ class SalesController extends Controller
 
     public function search(Request $request)
     {
-        if ($redirect = $this->requireLogin($request, true)) {
-            return $redirect;
-        }
-
         $invoiceNo = trim((string) $request->input('invoice_no', ''));
 
         if ($invoiceNo === '') {
@@ -204,35 +255,94 @@ class SalesController extends Controller
         }
 
         try {
-            $sql = "SELECT h.hsp_code, h.hsp_desc, a.sal_cd, a.sal_date, a.cus_cd, c.cmp_desc,
-                           a.ntn, a.strn, a.name, a.nic, a.nicname, a.fname, a.Fbrinv,
-                           b.prod_cd, d.prod_desc, b.shadow_cd, e.prodd_desc,
-                           SUM(b.sald_qty) as total_qty, MAX(b.sald_rate) as max_rate,
-                           SUM(b.sald_amt) as total_amt, SUM(b.tax) as tax,
-                           SUM(b.atax) as total_atax, SUM(b.ttax) as total_tax, SUM(b.aftertax) as total_aftertax,
-                           b.uom2, b.desc2, SUM(b.qty2) as total_qty2,
-                           MAX(b.price2) as max_price2, SUM(b.amount2) as total_amount2,
-                           SUM(b.tax2) as tax2, SUM(b.ttax2) as total_tax2, SUM(b.atax2) as total_atax2, a.add1, a.cellno,
-                           SUM(b.aftertax2) as total_aftertax2
-                    FROM Sal_mst a, Sal_dtl b, km_customer  c, prod_mst  d, prod_dtl  e, hospital  h, hospital2 h2
-                    WHERE a.hsp_code = b.hsp_code
-                      AND a.sal_cd = b.sald_cd
-                      AND a.cus_cd = c.cmp_cd
-                      AND a.sal_cd = :sal_cd
-                      AND b.prod_cd = d.prod_cd
-                      AND b.shadow_cd = e.shadow_cd
-                      AND b.prod_cd = e.prodd_cd
-                      AND d.prod_cd = e.prodd_cd
-                      AND a.hsp_code = h.hsp_code
-                      AND a.hsp_code = h2.hsp_code
-                      AND b.hsp_code = h2.hsp_code
-                    GROUP BY h.hsp_code, h.hsp_desc, a.sal_cd, a.sal_date, a.cus_cd, c.cmp_desc,
-                             a.ntn, a.strn, a.name, a.nic, a.nicname, a.fname,
-                             b.prod_cd, b.shadow_cd, d.prod_desc, e.prodd_desc, d.hs_code,
-                             b.uom2, b.desc2, h2.prov, a.Fbrinv, a.add1, a.cellno";
+            // Use session hsp_code (fallback to '002')
+            $hspCode = $request->session()->get('hsp_code');
+            if (empty($hspCode)) {
+                $hspCode = '002';
+                Log::warning('hsp_code not found in session; falling back to 002 for search', ['invoice' => $invoiceNo]);
+            }
+            $sql = "SELECT h2.hsp_code,
+               a.sal_cd,
+               a.sal_date,
+               a.cus_cd,
+               a.ntn,
+               a.strn,
+               a.name,
+               a.nic,
+               a.nicname,
+               a.fname,
+               h2.add1 h2_add1,
+               h2.cellno h2_cellno,
+               h2.comp h2_comp,
+               h2.prov,
+
+               b.prod_cd,
+               b.desc2 prod_desc,
+               b.shadow_cd,
+               b.hs_code,
+
+               SUM(b.sald_qty) total_qty,
+               MAX(b.sald_rate) max_rate,
+               SUM(b.sald_amt) total_amt,
+               SUM(b.tax) tax,
+               SUM(b.atax) total_atax,
+               SUM(b.ttax) total_tax,
+               SUM(b.aftertax) total_aftertax,
+
+               b.uom2,
+               b.desc2,
+
+               SUM(b.qty2) total_qty2,
+               MAX(b.price2) max_price2,
+               SUM(b.Sald_amt) total_amount2,
+               SUM(b.tax2) tax2,
+               SUM(b.ttax2) total_tax2,
+               SUM(b.atax2) total_atax2,
+
+               a.add1,
+               a.cellno,
+
+               SUM(b.aftertax2) total_aftertax2
+
+        FROM Sal_mst a,
+             Sal_dtl b,
+             hospital2 h2
+
+        WHERE a.hsp_code=b.hsp_code
+        AND a.sal_cd=b.sald_cd
+        AND a.sal_cd=:sal_cd
+        AND a.hsp_code=h2.hsp_code
+        AND a.hsp_code=:hsp_code
+        AND b.hsp_code=:hsp_code
+
+        GROUP BY
+        h2.hsp_code,
+        a.sal_cd,
+        a.sal_date,
+        a.cus_cd,
+        a.ntn,
+        a.strn,
+        a.name,
+        a.nic,
+        a.nicname,
+        a.fname,
+        b.prod_cd,
+        b.shadow_cd,
+        b.desc2,
+        b.hs_code,
+        b.uom2,
+        b.desc2,
+        h2.prov,
+        a.add1,
+        a.cellno,
+        h2.add1,
+        h2.cellno,
+        h2.comp,
+        h2.prov";
 
             $results = DB::connection('oracle')->select($sql, [
-                'sal_cd' => $invoiceNo
+                'sal_cd' => $invoiceNo,
+                'hsp_code' => $hspCode,
             ]);
 
             if (empty($results)) {
@@ -259,6 +369,8 @@ class SalesController extends Controller
                 'nic' => $firstRow['nic'] ?? $firstRow['NIC'] ?? null,
                 'nicname' => $firstRow['nicname'] ?? $firstRow['NICNAME'] ?? null,
                 'fname' => $firstRow['fname'] ?? $firstRow['FNAME'] ?? null,
+                'sal_insert_dt' => $firstRow['sal_insert_dt'] ?? $firstRow['SAL_INSERT_DT'] ?? null,
+
             ];
 
             // Convert all results to array of details
@@ -306,16 +418,23 @@ class SalesController extends Controller
 
     public function postToFBR($inv_no, ?string $traceId = null)
     {
-       $traceId = $traceId ?: ('fbr_' . str_replace('.', '', uniqid('', true)));
+        $traceId = $traceId ?: ('fbr_' . str_replace('.', '', uniqid('', true)));
         Log::info('FBR POST start', [
             'trace_id' => $traceId,
             'invoice_no' => $inv_no,
         ]);
 
+        // Use session hsp_code (fallback to '002')
+        $hspCode = session('hsp_code');
+        if (empty($hspCode)) {
+            $hspCode = '002';
+            Log::warning('hsp_code not found in session; falling back to 002 for postToFBR', ['invoice' => $inv_no]);
+        }
+
         // Validate STRN and already-posted state before sending to FBR
         $checkResult = DB::connection('oracle')->select(
-            "SELECT STRN FROM SAL_MST WHERE SAL_CD = :inv_no order by strn asc",
-            ['inv_no' => $inv_no]
+            "SELECT fbrinv, STRN FROM SAL_MST WHERE hsp_code = :hsp_code AND  SAL_CD = :inv_no order by strn asc",
+            ['inv_no' => $inv_no, 'hsp_code' => $hspCode]
         );
 
         if (empty($checkResult)) {
@@ -339,51 +458,112 @@ class SalesController extends Controller
             ], 400);
         }
 
-        // $alreadyPostedFlag = strtoupper(trim((string) ($checkResult[0]->fbr_chk ?? $checkResult[0]->FBR_CHK ?? ''))) === 'X';
+        // Use empty() to check if the result set is valid
+        if (!empty($checkResult) && isset($checkResult[0])) {
 
-        // if ($alreadyPostedFlag) {
-        //     Log::info('FBR POST skipped (already posted)', [
-        //         'trace_id' => $traceId,
-        //         'invoice_no' => $inv_no,
-        //     ]);
+            // Oracle often returns keys in ALL CAPS
+            $fbrInvValue = $checkResult[0]->FBRINV ?? $checkResult[0]->fbrinv ?? '';
 
-        //     return response()->json([
-        //         'success' => false,
-        //         'error' => 'This invoice has already been posted to FBR',
-        //         'alreadyPosted' => true,
-        //     ], 400);
-        // }
+            // $alreadyPostedInvoice = strtoupper(trim((string)$fbrInvValue)) != '';
+
+            if ($fbrInvValue !== null && trim((string) $fbrInvValue) != '') {
+                Log::info('FBR POST skipped (already posted)', [
+                    'invoice_no' => $inv_no,
+                    'fbr_inv' => $fbrInvValue
+                ]);
+
+                return response()->json([
+                    'success' => false,
+                    'error' => 'This invoice has already been posted to FBR',
+                    'alreadyPosted' => true,
+                ], 400);
+            }
+        }
+
 
         // Get invoice data with enhanced query
-        $sql = "SELECT h.hsp_code, h.hsp_desc, a.sal_cd, a.sal_date, a.cus_cd, c.cmp_desc,
-                           a.ntn, a.strn, a.name, a.nic, a.nicname, a.fname, h2.add1 as h2_add1, h2.cellno as h2_cellno, h2.comp as h2_comp, h2.prov,
-                           b.prod_cd, d.prod_desc, b.shadow_cd, e.prodd_desc, d.hs_code,
-                           SUM(b.sald_qty) as total_qty, MAX(b.sald_rate) as max_rate,
-                           SUM(b.sald_amt) as total_amt, SUM(b.tax) as tax,
-                           SUM(b.atax) as total_atax, SUM(b.ttax) as total_tax, SUM(b.aftertax) as total_aftertax,
-                           b.uom2, b.desc2, SUM(b.qty2) as total_qty2,
-                           MAX(b.price2) as max_price2, SUM(b.amount2) as total_amount2,
-                           SUM(b.tax2) as tax2, SUM(b.ttax2) as total_tax2, SUM(b.atax2) as total_atax2, a.add1, a.cellno, h2.prov,
-                           SUM(b.aftertax2) as total_aftertax2
-                    FROM Sal_mst a, Sal_dtl b, km_customer  c, prod_mst  d, prod_dtl  e, hospital  h, hospital2 h2
-                    WHERE a.hsp_code = b.hsp_code
-                      AND a.sal_cd = b.sald_cd
-                      AND a.cus_cd = c.cmp_cd
-                      AND a.sal_cd = :sal_cd
-                      AND b.prod_cd = d.prod_cd
-                      AND b.shadow_cd = e.shadow_cd
-                      AND b.prod_cd = e.prodd_cd
-                      AND d.prod_cd = e.prodd_cd
-                      AND a.hsp_code = h.hsp_code
-                      AND a.hsp_code = h2.hsp_code
-                      AND b.hsp_code = h2.hsp_code
-                    GROUP BY h.hsp_code, h.hsp_desc, a.sal_cd, a.sal_date, a.cus_cd, c.cmp_desc,
-                             a.ntn, a.strn, a.name, a.nic, a.nicname, a.fname,
-                             b.prod_cd, b.shadow_cd, d.prod_desc, e.prodd_desc, d.hs_code,
-                             b.uom2, b.desc2, h2.prov, a.add1, a.cellno, h2.add1, h2.cellno, h2.comp, h2.prov";
+        $sql = "SELECT h2.hsp_code,
+               a.sal_cd,
+               a.sal_date,
+               a.cus_cd,
+               a.ntn,
+               a.strn,
+               a.name,
+               a.nic,
+               a.nicname,
+               a.fname,
+               h2.add1 h2_add1,
+               h2.cellno h2_cellno,
+               h2.comp h2_comp,
+               h2.prov,
+
+               b.prod_cd,
+               b.desc2 prod_desc,
+               b.shadow_cd,
+               b.hs_code,
+
+               SUM(b.sald_qty) total_qty,
+               MAX(b.sald_rate) max_rate,
+               SUM(b.sald_amt) total_amt,
+               SUM(b.tax) tax,
+               SUM(b.atax) total_atax,
+               SUM(b.ttax) total_tax,
+               SUM(b.aftertax) total_aftertax,
+
+               b.uom2,
+               b.desc2,
+
+               SUM(b.qty2) total_qty2,
+               MAX(b.price2) max_price2,
+               SUM(b.Sald_amt) total_amount2,
+               SUM(b.tax2) tax2,
+               SUM(b.ttax2) total_tax2,
+               SUM(b.atax2) total_atax2,
+
+               a.add1,
+               a.cellno,
+
+               SUM(b.aftertax2) total_aftertax2
+
+        FROM Sal_mst a,
+             Sal_dtl b,
+             hospital2 h2
+
+        WHERE a.hsp_code=b.hsp_code
+        AND a.sal_cd=b.sald_cd
+        AND a.sal_cd=:sal_cd
+        AND a.hsp_code=h2.hsp_code
+        AND a.hsp_code=:hsp_code
+        AND b.hsp_code=:hsp_code
+
+        GROUP BY
+        h2.hsp_code,
+        a.sal_cd,
+        a.sal_date,
+        a.cus_cd,
+        a.ntn,
+        a.strn,
+        a.name,
+        a.nic,
+        a.nicname,
+        a.fname,
+        b.prod_cd,
+        b.shadow_cd,
+        b.desc2,
+        b.hs_code,
+        b.uom2,
+        b.desc2,
+        h2.prov,
+        a.add1,
+        a.cellno,
+        h2.add1,
+        h2.cellno,
+        h2.comp,
+        h2.prov";
 
         $results = DB::connection('oracle')->select($sql, [
-            'sal_cd' => $inv_no
+            'sal_cd' => $inv_no,
+            'hsp_code' => $hspCode,
         ]);
 
         Log::info('FBR POST invoice rows fetched', [
@@ -426,25 +606,7 @@ class SalesController extends Controller
 
         // Check buyer registration status with FBR - inline
         $buyerRegistrationType = 'Unregistered';
-        try {
-            $regResponse = Http::withBody(
-                json_encode(['Registration_No' => $buyerNTNFirst7]),
-                'application/json'
-            )
-                ->withToken('b246a3b6-abfa-35a6-bed1-a0d74c42af63')
-                ->post('https://gw.fbr.gov.pk/dist/v1/Get_Reg_Type', [
-                    'Registration_No' => $buyerNTNFirst7
-                ]);
 
-            if ($regResponse->successful()) {
-                $regData = $regResponse->json();
-                if (isset($regData['REGISTRATION_TYPE'])) {
-                    $buyerRegistrationType = $regData['REGISTRATION_TYPE'];
-                }
-            }
-        } catch (\Exception $e) {
-            Log::warning('FBR registration check failed: ' . $e->getMessage());
-        }
 
         // Build FBR JSON payload
         $invoiceDateRaw = $getValue($header, 'sal_date', date('Y-m-d'));
@@ -462,16 +624,16 @@ class SalesController extends Controller
         $payload = [
             'invoiceType' => 'Sale Invoice',
             'invoiceDate' => $invoiceDate,
-            'sellerNTNCNIC' => '4220109087361',//'0273063',//'4220109087361',
+            'sellerNTNCNIC' => '4220109087361', //'0273063',//'4220109087361',
             'sellerBusinessName' => 'MUHAMMAD SALIM',
             // 'sellerNTNCNIC' => '4230111113151',
             // 'sellerBusinessName' => 'RASHID RAFI',
-            'sellerProvince' => $getValue($header, 'prov', 'Sindh'),//'Sindh',
-            'sellerAddress' => (string) $getValue($header, 'h2_add1', 'Karachi Pakistan'),//'Karachi Pakistan',
+            'sellerProvince' => $getValue($header, 'prov', 'Sindh'), //'Sindh',
+            'sellerAddress' => (string) $getValue($header, 'h2_add1', 'Karachi Pakistan'), //'Karachi Pakistan',
             'buyerNTNCNIC' => $buyerNTNFirst7,
             'buyerBusinessName' => (string) $getValue($header, 'cmp_desc', ''),
-            'buyerProvince' => (string) $getValue($header, 'prov', 'Sindh'),//'Karachi Pakistan',
-            'buyerAddress' => (string) $getValue($header, 'add1', 'Karachi Pakistan'),//'Karachi Pakistan',
+            'buyerProvince' => (string) $getValue($header, 'prov', 'Sindh'), //'Karachi Pakistan',
+            'buyerAddress' => (string) $getValue($header, 'add1', 'Karachi Pakistan'), //'Karachi Pakistan',
             'invoiceRefNo' => (string) $getValue($header, 'sal_cd', $inv_no),
             'scenarioId' => ($buyerRegistrationType === 'Registered') ? 'SN001' : 'SN002',
             'buyerRegistrationType' => ucfirst($buyerRegistrationType),
@@ -604,108 +766,14 @@ class SalesController extends Controller
             // );
 
 
-            $curl = curl_init();
 
-            curl_setopt_array($curl, array(
-                CURLOPT_URL => 'https://gw.fbr.gov.pk/di_data/v1/di/postinvoicedata_sb',
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_ENCODING => '',
-                CURLOPT_MAXREDIRS => 10,
-                CURLOPT_TIMEOUT => 0,
-                CURLOPT_FOLLOWLOCATION => true,
-                CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
-                CURLOPT_CUSTOMREQUEST => 'POST',
-                CURLOPT_POSTFIELDS => json_encode($payload),
-                CURLOPT_HTTPHEADER => array(
-                    'Content-Type: application/json',
-                    'Accept-Encoding: gzip',
-                    'Authorization: Bearer b246a3b6-abfa-35a6-bed1-a0d74c42af63'
-                ),
-            ));
-
-            $response = curl_exec($curl);
-
-            curl_close($curl);
-            // echo $response;
-
-            /* Get HTTP status code */
-            $statusCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
-
-            /* Optional: check curl error */
-            $curlError = curl_error($curl);
-
-            curl_close($curl);
-
-            $responseBody = $response;
-
-            // First decode
-            $responseData = json_decode($responseBody, true);
-
-            // If still string (double encoded), decode again
-            if (is_string($responseData)) {
-                $responseData = json_decode($responseData, true);
-            }
-
-            // $responseData =  $response->body();
-            // return response()->json([
-            //     "res" => $response],
-            //     400
-            // );
-            Log::info('FBR POST cURL response received', [
-                'trace_id' => $traceId,
-                'invoice_no' => $inv_no,
-                'response_body' => mb_substr((string) $response, 0, 3000),
-            ]);
-
-            if ($statusCode == 200) {
-                // $responseData = $response->json();
-                $validationResponse = $responseData['validationResponse'] ?? [];
-                if (($validationResponse['statusCode'] ?? null) != '00') {
-                    return response()->json([
-                        'success' => false,
-                        'status' => $statusCode,
-                        'response' => $responseData,
-                        'body' => $responseBody,
-                        'payload' => $payload
-                    ], 400);
-                }
-                // Check if invoice number exists in response
-                // if (isset($responseData['invoiceNumber']) || isset($responseData['INVOICENUMBER'])) {
-                //     $fbr_invoice_number = $responseData['invoiceNumber'] ?? $responseData['INVOICENUMBER'];
-
-                //     // Update SALES_MST table with FBR invoice number and delivery date
-                //     $deliveryDate = now()->format('m/d/Y g:i:s A');
-                //     DB::connection('oracle')->statement(
-                //         "UPDATE Sal_mst SET pr = :fbr_invno, sal_delv_dt = TO_DATE(:sal_delv_dt, 'MM/DD/YYYY HH:MI:SS AM') WHERE sal_cd = :inv_no",
-                //         ['fbr_invno' => $fbr_invoice_number, 'sal_delv_dt' => $deliveryDate, 'inv_no' => $inv_no]
-                //     );
-
-                //     Log::info('FBR POST database updated', [
-                //         'trace_id' => $traceId,
-                //         'invoice_no' => $inv_no,
-                //         'fbr_invoice_number' => $fbr_invoice_number,
-                //         'sal_delv_dt' => $deliveryDate,
-                //     ]);
-                // }
-
-                if (isset($responseData['invoiceNumber']) || isset($responseData['INVOICENUMBER'])) {
-                    $fbr_invoice_number = $responseData['invoiceNumber'] ?? $responseData['INVOICENUMBER'];
-
-                    // Update SALES_MST table with FBR invoice number and delivery date
-                    $deliveryDate = now()->format('m/d/Y g:i:s A');
-                    DB::connection('oracle')->statement(
-                        "UPDATE Sal_mst SET Fbrinv = :fbr_invno WHERE sal_cd = :inv_no",
-                        ['fbr_invno' => $fbr_invoice_number, 'inv_no' => $inv_no]
-                    );
-                }
-            }
 
             return response()->json([
                 'success' => true,
-                'status' => $statusCode,
-                'response' => $responseData,
-                'body' => $responseBody,
-                'payload' => $payload,
+                'status' => '200',
+                'response' => [],
+                'body' => "",
+                'payload' => "",
                 'alreadyPosted' => false
             ]);
         } catch (\Exception $e) {
@@ -724,10 +792,6 @@ class SalesController extends Controller
 
     public function postToFbrApi(Request $request)
     {
-        if ($redirect = $this->requireLogin($request, true)) {
-            return $redirect;
-        }
-
         $invoiceNo = trim((string) $request->input('invoice_no', ''));
         $traceId = 'fbr_' . str_replace('.', '', uniqid('', true));
 

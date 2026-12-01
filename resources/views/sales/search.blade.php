@@ -470,7 +470,10 @@
                 <h1><i class="bi bi-receipt-cutoff"></i> FBR Invoice Portal</h1>
             </div>
             <div class="d-flex align-items-center gap-2">
-                <span class="text-muted">Welcome, {{ session('user_name', 'User') }}</span>
+                <div style="display:flex;flex-direction:column;align-items:flex-end;line-height:1.1;">
+                    <span class="text-muted">Welcome, {{ session('user_name', 'User') }}</span>
+                    <span class="text-muted">Site: {{ session('hsp_code', 'User') }}</span>
+                </div>
                 <form action="{{ route('logout') }}" method="POST" style="margin:0;">
                     @csrf
                     <button type="submit" class="btn btn-outline-secondary btn-sm">Logout</button>

@@ -77,9 +77,10 @@
                 </div>
             </form>
         </div>
-        <div class="login-footer text-center text-muted small">
-            Use your application email and password to continue.
-        </div>
+        {{-- <div class="login-footer text-center text-muted small">
+            Use your application email and password to continue.<br>
+            <span class="mt-2 d-block">Don't have an account? <a href="{{ route('register') }}" class="text-primary fw-bold text-decoration-none">Register here</a></span>
+        </div> --}}
     </div>
 </body>
 </html>
