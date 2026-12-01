@@ -287,7 +287,7 @@
         <div class="header-row">
             <div class="header-left">
                 <p class="header-title">SALIM WINDING WORKS</p>
-                <p class="header-address">{{ $saleMaster['hsp_desc'] ?? 'N/A' }}, {{ $saleMaster['buy_add1'] }}</p>
+                <p class="header-address">{{ $saleMaster['hsp_desc'] ?? 'N/A' }}, {{ $saleMaster['buy_add1'] ?? $saleMaster['h2_add1'] ?? $saleMaster['add1'] ?? 'N/A' }}</p>
                 <p class="header-contact"><strong>NTN/CNIC: 0273063-4</strong></p>
             </div>
             <div class="header-right">
@@ -320,7 +320,7 @@
 
 
                     <p class="buyer-field"><strong>CNIC/NTN:</strong>
-                        {{ $saleMaster['ntn'] != '' ? $saleMaster['ntn'] : $saleMaster['nic'] }}</p>
+                        {{ !empty($saleMaster['ntn']) ? $saleMaster['ntn'] : ($saleMaster['nic'] ?? 'N/A') }}</p>
                     <p class="buyer-field"><strong>Status:</strong> Registered</p>
                 </td>
                 <td style="width: 50%;">

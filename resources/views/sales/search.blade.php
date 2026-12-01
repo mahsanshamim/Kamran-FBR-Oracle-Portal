@@ -120,9 +120,10 @@
             box-shadow: 0 4px 12px rgba(42, 82, 152, 0.3);
         }
 
-        .btn-delivered {
-            background: linear-gradient(135deg, #27ae60 0%, #229954 100%);
+        .btn-print {
+            background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
             color: white;
+            box-shadow: 0 6px 20px rgba(139, 92, 246, 0.35);
             border: none;
             padding: 0.7rem 2rem;
             border-radius: 8px;
@@ -134,17 +135,12 @@
             min-width: 150px;
         }
 
-        .btn-delivered:hover:not(:disabled) {
-            background: linear-gradient(135deg, #229954 0%, #27ae60 100%);
-            box-shadow: 0 4px 12px rgba(39, 174, 96, 0.3);
+        .btn-print:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(139, 92, 246, 0.45);
         }
 
-        .btn-delivered:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-        }
-
-        .btn-search:disabled {
+        .btn-print:disabled {
             opacity: 0.6;
             cursor: not-allowed;
         }
@@ -206,6 +202,7 @@
             gap: 0.75rem;
             margin-bottom: 1rem;
         }
+
         .total-card {
             background: white;
             border-radius: 8px;
@@ -442,7 +439,7 @@
             }
 
             .btn-search,
-            .btn-delivered {
+            .btn-print {
                 width: 100%;
             }
 
@@ -499,8 +496,8 @@
                         Searching<span class="spinner"></span>
                     </span>
                 </button>
-                <button type="button" class="btn-delivered" @click="showDelivered" :disabled="loading">
-                    <i class="bi bi-truck"></i> Delivered
+                <button type="button" class="btn-print" @click="printInvoice" :disabled="loading">
+                    <i class="bi bi-printer"></i> Print Invoice
                 </button>
             </form>
 
@@ -809,7 +806,7 @@
                 this.$refs.invoiceInput.focus();
             },
             methods: {
-                showDelivered() {
+                printInvoice() {
                     if (!this.invoiceNo.trim()) {
                         this.error = 'Please enter an invoice number first.';
                         return;
@@ -820,41 +817,13 @@
                         this.error = 'Popup blocked. Please allow popups for this site and try again.';
                         return;
                     }
-                    printWindow.document.write('<p style="font-family: Arial, sans-serif; padding: 20px;">Posting invoice to FBR, please wait...</p>');
-                    
-                    this.loading = true;
+
+                    printWindow.document.write('<p style="font-family: Arial, sans-serif; padding: 20px;">Loading invoice, please wait...</p>');
+                    this.loading = false;
                     this.error = '';
 
-                    // Call postToFBR API first
-                    fetch('/api/post-to-fbr', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                        },
-                        body: JSON.stringify({ invoice_no: this.invoiceNo })
-                    })
-                    .then(async response => {
-                        let data = {};
-                        try {
-                            data = await response.json();
-                        } catch (e) {
-                            data = {};
-                        }
-
-                        if (!response.ok || data.success !== true) {
-                            const errorMessage = data.error || data.response?.validationResponse?.message || `Failed to post invoice to FBR (HTTP ${response.status}).`;
-                            this.error = 'Error posting to FBR: ' + errorMessage;
-                        }
-                    })
-                    .catch(error => {
-                        this.error = 'Error posting to FBR: ' + error.message;
-                    })
-                    .finally(() => {
-                        this.loading = false;
-                        const url = `/print-invoice?invoice_no=${encodeURIComponent(this.invoiceNo)}&auto_print=1`;
-                        printWindow.location.href = url;
-                    });
+                    const url = `/fbr_portal/print-invoice?invoice_no=${encodeURIComponent(this.invoiceNo)}&auto_print=1`;
+                    printWindow.location.href = url;
                 },
                 async searchInvoice() {
                     if (!this.invoiceNo.trim()) {

@@ -17,7 +17,6 @@ Route::post('/register', [AuthController::class, 'register'])->name('register.su
 Route::middleware('auth.session')->group(function () {
     Route::get('/sales', [SalesController::class, 'index'])->name('sales.index');
     Route::post('/api/search-invoice', [SalesController::class, 'search'])->name('sales.search');
-    Route::post('/api/post-to-fbr', [SalesController::class, 'postToFbrApi'])->name('sales.postToFbr');
     Route::get('/print-invoice', [SalesController::class, 'print'])->name('sales.print');
 });
 

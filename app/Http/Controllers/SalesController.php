@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class SalesController extends Controller
@@ -22,59 +21,70 @@ class SalesController extends Controller
             return response('Invoice number is required.', 400);
         }
 
-        // Use logged-in user's hsp_code from session; fallback to '002' if not set
         $hspCode = $request->session()->get('hsp_code');
         if (empty($hspCode)) {
             $hspCode = '002';
             Log::warning('hsp_code not found in session; falling back to 002 for print', ['invoice' => $invoiceNo]);
         }
 
-        $hspCode = null;
         try {
-            // Use session hsp_code (fallback to '002')
-            $hspCode = $request->session()->get('hsp_code');
-            if (empty($hspCode)) {
-                $hspCode = '002';
-                Log::warning('hsp_code not found in session; falling back to 002 for search', ['invoice' => $invoiceNo]);
-            }
-            // Use session hsp_code (fallback to '002')
-            $hspCode = $request->session()->get('hsp_code');
-            if (empty($hspCode)) {
-                $hspCode = '002';
-                Log::warning('hsp_code not found in session; falling back to 002 for search', ['invoice' => $invoiceNo]);
-            }
-            // Use session hsp_code (fallback to '002')
-            $hspCode = $request->session()->get('hsp_code');
-            if (empty($hspCode)) {
-                $hspCode = '002';
-                Log::warning('hsp_code not found in session; falling back to 002 for search', ['invoice' => $invoiceNo]);
-            }
-            $sql = "SELECT h.hsp_code, h.hsp_desc, a.sal_cd, a.sal_date, a.cus_cd, c.cmp_desc,
-                           a.ntn, a.strn, a.name, a.nic, a.nicname, a.fname, a.pr,
-                           b.prod_cd, d.prod_desc, b.shadow_cd, e.prodd_desc,
-                           SUM(b.sald_qty) as total_qty, MAX(b.sald_rate) as max_rate,
-                           SUM(b.sald_amt) as total_amt, SUM(b.tax) as tax,
-                           SUM(b.atax) as total_atax, SUM(b.ttax) as total_tax, SUM(b.aftertax) as total_aftertax, d.hs_code,
-                           b.uom2, b.desc2, SUM(b.qty2) as total_qty2,
-                           MAX(b.price2) as max_price2, SUM(b.amount2) as total_amount2,
-                           SUM(b.tax2) as tax2, SUM(b.ttax2) as total_tax2, SUM(b.atax2) as total_atax2,
-                           SUM(b.aftertax2) as total_aftertax2
-                    FROM mas_sal_mst3 a, sal_dtl3 b, mas_km_customer c, mas_prod_mst d, mas_prod_dtl e, mas_hospital h
+            $sql = "SELECT h.hsp_code,
+                           h.hsp_desc,
+                           a.sal_cd,
+                           a.sal_date,
+                           a.cus_cd,
+                           a.ntn,
+                           a.fbrgnv,
+                           a.strn,
+                           a.name,
+                           a.nic,
+                           h2.add1 h2_add1,
+                           h2.cellno h2_cellno,
+                           h2.comp h2_comp,
+                           h2.prov,
+                           b.itemid,
+                           b.itemname,
+                           b.uom,
+                           b.hs_code,
+                           a.cus_type,
+                           SUM(b.qty) total_qty,
+                           MAX(b.rate) max_rate,
+                           SUM(b.bamount) total_amt,
+                           SUM(b.tax) tax,
+                           SUM(b.atax) total_atax,
+                           SUM(b.ttax) total_tax,
+                           SUM(b.aftertax) total_aftertax
+                    FROM Sal_mst3 a,
+                         Sal_dtl3 b,
+                         hospital h,
+                         hospital2 h2
                     WHERE a.hsp_code = b.hsp_code
                       AND a.sal_cd = b.sald_cd
-                      AND a.cus_cd = c.cmp_cd
                       AND a.sal_cd = :sal_cd
-                      AND b.prod_cd = d.prod_cd
-                      AND b.shadow_cd = e.shadow_cd
-                      AND b.prod_cd = e.prodd_cd
-                      AND d.prod_cd = e.prodd_cd
+                      AND a.hsp_code = :hsp_code
+                      AND b.hsp_code = :hsp_code
                       AND a.hsp_code = h.hsp_code
-                                            AND a.hsp_code = :hsp_code
-                                            AND b.hsp_code = :hsp_code
-                    GROUP BY h.hsp_code, h.hsp_desc, a.sal_cd, a.sal_date, a.cus_cd, c.cmp_desc,
-                             a.ntn, a.strn, a.name, a.nic, a.nicname, a.fname,
-                             b.prod_cd, b.shadow_cd, d.prod_desc, e.prodd_desc,
-                             b.uom2, b.desc2, a.pr, d.hs_code";
+                      AND h2.hsp_code = h.hsp_code
+                    GROUP BY
+                        h.hsp_code,
+                        h.hsp_desc,
+                        a.sal_cd,
+                        a.sal_date,
+                        a.cus_cd,
+                        a.ntn,
+                        a.strn,
+                        a.name,
+                        a.cus_type,
+                        a.nic,
+                        b.itemid,
+                        b.itemname,
+                        a.fbrgnv,
+                        b.hs_code,
+                        b.uom,
+                        h2.prov,
+                        h2.add1,
+                        h2.cellno,
+                        h2.comp";
 
             $invoiceCandidates = array_values(array_unique([
                 $invoiceNo,
@@ -112,64 +122,71 @@ class SalesController extends Controller
                 'sal_cd' => $firstRow['sal_cd'] ?? $firstRow['SAL_CD'] ?? null,
                 'sal_date' => $firstRow['sal_date'] ?? $firstRow['SAL_DATE'] ?? null,
                 'cus_cd' => $firstRow['cus_cd'] ?? $firstRow['CUS_CD'] ?? null,
-                'cmp_desc' => $firstRow['cmp_desc'] ?? $firstRow['CMP_DESC'] ?? null,
                 'ntn' => $firstRow['ntn'] ?? $firstRow['NTN'] ?? null,
                 'strn' => $firstRow['strn'] ?? $firstRow['STRN'] ?? null,
                 'name' => $firstRow['name'] ?? $firstRow['NAME'] ?? null,
                 'nic' => $firstRow['nic'] ?? $firstRow['NIC'] ?? null,
-                'nicname' => $firstRow['nicname'] ?? $firstRow['NICNAME'] ?? null,
-                'fname' => $firstRow['fname'] ?? $firstRow['FNAME'] ?? null,
-                'fbr_inv' => $firstRow['pr'] ?? $firstRow['PR'] ?? null,
+                'cus_type' => $firstRow['cus_type'] ?? $firstRow['CUS_TYPE'] ?? null,
+                'prov' => $firstRow['prov'] ?? $firstRow['PROV'] ?? null,
+                'h2_add1' => $firstRow['h2_add1'] ?? $firstRow['H2_ADD1'] ?? null,
+                'h2_cellno' => $firstRow['h2_cellno'] ?? $firstRow['H2_CELLNO'] ?? null,
+                'h2_comp' => $firstRow['h2_comp'] ?? $firstRow['H2_COMP'] ?? null,
+                'buy_add1' => $firstRow['h2_add1'] ?? $firstRow['H2_ADD1'] ?? null,
+                'buy_cellno' => $firstRow['h2_cellno'] ?? $firstRow['H2_CELLNO'] ?? null,
+                'buy_comp' => $firstRow['h2_comp'] ?? $firstRow['H2_COMP'] ?? null,
+                'add1' => $firstRow['h2_add1'] ?? $firstRow['H2_ADD1'] ?? null,
+                'cellno' => $firstRow['h2_cellno'] ?? $firstRow['H2_CELLNO'] ?? null,
+                'cmp_desc' => $firstRow['h2_comp'] ?? $firstRow['H2_COMP'] ?? $firstRow['name'] ?? $firstRow['NAME'] ?? null,
+                'buyerAddress' => $firstRow['h2_add1'] ?? $firstRow['H2_ADD1'] ?? null,
+                'buyerProvince' => $firstRow['prov'] ?? $firstRow['PROV'] ?? null,
+                'fbr_inv' => $firstRow['fbrgnv'] ?? $firstRow['FBRGnv'] ?? null,
             ];
 
-            // Convert and aggregate details to match postToFBR grouping (same prod_cd + same rate)
+            // Convert and aggregate detail rows by item ID and rate
             $rawDetails = array_map(function ($row) {
                 $item = (array) $row;
+                $itemId = $item['itemid'] ?? $item['ITEMID'] ?? null;
+                $itemName = $item['itemname'] ?? $item['ITEMNAME'] ?? null;
+                $uom = $item['uom'] ?? $item['UOM'] ?? null;
+                $hsCode = $item['hs_code'] ?? $item['HS_CODE'] ?? null;
+
                 return [
-                    'prod_cd' => $item['prod_cd'] ?? $item['PROD_CD'] ?? null,
-                    'prod_desc' => $item['prod_desc'] ?? $item['PROD_DESC'] ?? null,
-                    'hsp_code' => $item['hsp_code'] ?? $item['HSP_CODE'] ?? null,
-                    'prodd_desc' => $item['prodd_desc'] ?? $item['PRODD_DESC'] ?? null,
+                    'itemid' => $itemId,
+                    'itemname' => $itemName,
+                    'prod_cd' => $itemId,
+                    'prod_desc' => $itemName,
+                    'hs_code' => $hsCode,
+                    'uom' => $uom,
+                    'uom2' => $uom,
                     'total_qty' => (float) ($item['total_qty'] ?? $item['TOTAL_QTY'] ?? 0),
+                    'total_qty2' => (float) ($item['total_qty'] ?? $item['TOTAL_QTY'] ?? 0),
                     'max_rate' => (float) ($item['max_rate'] ?? $item['MAX_RATE'] ?? 0),
+                    'max_price2' => (float) ($item['max_rate'] ?? $item['MAX_RATE'] ?? 0),
                     'total_amt' => (float) ($item['total_amt'] ?? $item['TOTAL_AMT'] ?? 0),
+                    'total_amount2' => (float) ($item['total_amt'] ?? $item['TOTAL_AMT'] ?? 0),
                     'tax' => (float) ($item['tax'] ?? $item['TAX'] ?? 0),
+                    'tax2' => (float) ($item['tax'] ?? $item['TAX'] ?? 0),
                     'total_tax' => (float) ($item['total_tax'] ?? $item['TOTAL_TAX'] ?? 0),
+                    'total_tax2' => (float) ($item['total_tax'] ?? $item['TOTAL_TAX'] ?? 0),
                     'total_atax' => (float) ($item['total_atax'] ?? $item['TOTAL_ATAX'] ?? 0),
+                    'total_atax2' => (float) ($item['total_atax'] ?? $item['TOTAL_ATAX'] ?? 0),
                     'total_aftertax' => (float) ($item['total_aftertax'] ?? $item['TOTAL_AFTERTAX'] ?? 0),
-                    'uom2' => $item['uom2'] ?? $item['UOM2'] ?? null,
-                    'desc2' => $item['desc2'] ?? $item['DESC2'] ?? null,
-                    'total_qty2' => (float) ($item['total_qty2'] ?? $item['TOTAL_QTY2'] ?? 0),
-                    'max_price2' => (float) ($item['max_price2'] ?? $item['MAX_PRICE2'] ?? 0),
-                    'total_amount2' => (float) ($item['total_amount2'] ?? $item['TOTAL_AMOUNT2'] ?? 0),
-                    'tax2' => (float) ($item['tax2'] ?? $item['TAX2'] ?? 0),
-                    'total_tax2' => (float) ($item['total_tax2'] ?? $item['TOTAL_TAX2'] ?? 0),
-                    'total_atax2' => (float) ($item['total_atax2'] ?? $item['TOTAL_ATAX2'] ?? 0),
-                    'total_aftertax2' => (float) ($item['total_aftertax2'] ?? $item['TOTAL_AFTERTAX2'] ?? 0),
+                    'total_aftertax2' => (float) ($item['total_aftertax'] ?? $item['TOTAL_AFTERTAX'] ?? 0),
                 ];
             }, $results);
 
             $aggregatedDetails = [];
             foreach ($rawDetails as $detail) {
-                $groupKey = (string) ($detail['prod_cd'] ?? '') . '|' . number_format((float) ($detail['max_rate'] ?? 0), 4, '.', '');
+                $groupKey = (string) ($detail['itemid'] ?? '') . '|' . number_format((float) ($detail['max_rate'] ?? 0), 4, '.', '');
 
                 if (!isset($aggregatedDetails[$groupKey])) {
                     $aggregatedDetails[$groupKey] = $detail;
                     continue;
                 }
 
-                $aggregatedDetails[$groupKey]['total_qty'] += $detail['total_qty'];
-                $aggregatedDetails[$groupKey]['total_amt'] += $detail['total_amt'];
-                $aggregatedDetails[$groupKey]['tax'] += $detail['tax'];
-                $aggregatedDetails[$groupKey]['total_tax'] += $detail['total_tax'];
-                $aggregatedDetails[$groupKey]['total_atax'] += $detail['total_atax'];
-                $aggregatedDetails[$groupKey]['total_aftertax'] += $detail['total_aftertax'];
-                $aggregatedDetails[$groupKey]['total_qty2'] += $detail['total_qty2'];
-                $aggregatedDetails[$groupKey]['total_amount2'] += $detail['total_amount2'];
-                $aggregatedDetails[$groupKey]['tax2'] += $detail['tax2'];
-                $aggregatedDetails[$groupKey]['total_tax2'] += $detail['total_tax2'];
-                $aggregatedDetails[$groupKey]['total_atax2'] += $detail['total_atax2'];
-                $aggregatedDetails[$groupKey]['total_aftertax2'] += $detail['total_aftertax2'];
+                foreach (['total_qty', 'total_qty2', 'total_amt', 'total_amount2', 'tax', 'tax2', 'total_tax', 'total_tax2', 'total_atax', 'total_atax2', 'total_aftertax', 'total_aftertax2'] as $field) {
+                    $aggregatedDetails[$groupKey][$field] += $detail[$field];
+                }
             }
 
             $saleDetails = array_values($aggregatedDetails);
@@ -198,33 +215,53 @@ class SalesController extends Controller
             ], 400);
         }
 
+        $hspCode = $request->session()->get('hsp_code');
+        if (empty($hspCode)) {
+            $hspCode = '002';
+            Log::warning('hsp_code not found in session; falling back to 002 for search', ['invoice' => $invoiceNo]);
+        }
+
         try {
-            $sql = "SELECT h.hsp_code, h.hsp_desc, a.sal_cd, a.sal_date, a.cus_cd, c.cmp_desc,
-                           a.ntn, a.strn, a.name, a.nic, a.nicname, a.fname,
-                           b.prod_cd, d.prod_desc, b.shadow_cd, e.prodd_desc,
-                           SUM(b.sald_qty) as total_qty, MAX(b.sald_rate) as max_rate,
-                           SUM(b.sald_amt) as total_amt, SUM(b.tax) as tax,
-                           SUM(b.atax) as total_atax, SUM(b.ttax) as total_tax, SUM(b.aftertax) as total_aftertax,
-                           b.uom2, b.desc2, SUM(b.qty2) as total_qty2,
-                           MAX(b.price2) as max_price2, SUM(b.amount2) as total_amount2,
-                           SUM(b.tax2) as tax2, SUM(b.ttax2) as total_tax2, SUM(b.atax2) as total_atax2,
-                           SUM(b.aftertax2) as total_aftertax2
-                    FROM mas_sal_mst3 a, sal_dtl3 b, mas_km_customer c, mas_prod_mst d, mas_prod_dtl e, mas_hospital h
+            $sql = "SELECT h.hsp_code,
+                           h.hsp_desc,
+                           a.sal_cd,
+                           a.sal_date,
+                           a.cus_cd,
+                           a.ntn,
+                           a.strn,
+                           a.name,
+                           a.nic,
+                           h2.add1 h2_add1,
+                           h2.cellno h2_cellno,
+                           h2.comp h2_comp,
+                           h2.prov,
+                           b.itemid,
+                           b.itemname,
+                           b.uom,
+                           b.hs_code,
+                           a.cus_type,
+                           SUM(b.qty) total_qty,
+                           MAX(b.rate) max_rate,
+                           SUM(b.bamount) total_amt,
+                           SUM(b.tax) tax,
+                           SUM(b.atax) total_atax,
+                           SUM(b.ttax) total_tax,
+                           SUM(b.aftertax) total_aftertax
+                    FROM Sal_mst3 a,
+                         Sal_dtl3 b,
+                         hospital h,
+                         hospital2 h2
                     WHERE a.hsp_code = b.hsp_code
                       AND a.sal_cd = b.sald_cd
-                      AND a.cus_cd = c.cmp_cd
                       AND a.sal_cd = :sal_cd
-                      AND b.prod_cd = d.prod_cd
-                      AND b.shadow_cd = e.shadow_cd
-                      AND b.prod_cd = e.prodd_cd
-                      AND d.prod_cd = e.prodd_cd
-                      AND a.hsp_code = h.hsp_code
                       AND a.hsp_code = :hsp_code
                       AND b.hsp_code = :hsp_code
-                    GROUP BY h.hsp_code, h.hsp_desc, a.sal_cd, a.sal_date, a.cus_cd, c.cmp_desc,
-                             a.ntn, a.strn, a.name, a.nic, a.nicname, a.fname,
-                             b.prod_cd, b.shadow_cd, d.prod_desc, e.prodd_desc, d.hs_code,
-                             b.uom2, b.desc2";
+                      AND a.hsp_code = h.hsp_code
+                      AND h2.hsp_code = h.hsp_code
+                    GROUP BY h.hsp_code, h.hsp_desc, a.sal_cd, a.sal_date,
+                             a.cus_cd, a.ntn, a.strn, a.name, a.nic, a.cus_type,
+                             b.itemid, b.itemname, b.uom, b.hs_code,
+                             h2.add1, h2.cellno, h2.comp, h2.prov";
 
             $results = DB::connection('oracle')->select($sql, [
                 'sal_cd' => $invoiceNo,
@@ -238,7 +275,6 @@ class SalesController extends Controller
                 ], 404);
             }
 
-            // Extract master data from first row (same across all rows)
             $firstRow = (array) $results[0];
             $saleMaster = [
                 'hsp_code' => $firstRow['hsp_code'] ?? $firstRow['HSP_CODE'] ?? null,
@@ -246,39 +282,46 @@ class SalesController extends Controller
                 'sal_cd' => $firstRow['sal_cd'] ?? $firstRow['SAL_CD'] ?? null,
                 'sal_date' => $firstRow['sal_date'] ?? $firstRow['SAL_DATE'] ?? null,
                 'cus_cd' => $firstRow['cus_cd'] ?? $firstRow['CUS_CD'] ?? null,
-                'cmp_desc' => $firstRow['cmp_desc'] ?? $firstRow['CMP_DESC'] ?? null,
                 'ntn' => $firstRow['ntn'] ?? $firstRow['NTN'] ?? null,
                 'strn' => $firstRow['strn'] ?? $firstRow['STRN'] ?? null,
                 'name' => $firstRow['name'] ?? $firstRow['NAME'] ?? null,
                 'nic' => $firstRow['nic'] ?? $firstRow['NIC'] ?? null,
-                'nicname' => $firstRow['nicname'] ?? $firstRow['NICNAME'] ?? null,
-                'fname' => $firstRow['fname'] ?? $firstRow['FNAME'] ?? null,
+                'cus_type' => $firstRow['cus_type'] ?? $firstRow['CUS_TYPE'] ?? null,
+                'h2_add1' => $firstRow['h2_add1'] ?? $firstRow['H2_ADD1'] ?? null,
+                'h2_cellno' => $firstRow['h2_cellno'] ?? $firstRow['H2_CELLNO'] ?? null,
+                'h2_comp' => $firstRow['h2_comp'] ?? $firstRow['H2_COMP'] ?? null,
+                'cmp_desc' => $firstRow['h2_comp'] ?? $firstRow['H2_COMP'] ?? $firstRow['name'] ?? $firstRow['NAME'] ?? null,
+                'prov' => $firstRow['prov'] ?? $firstRow['PROV'] ?? null,
             ];
 
-            // Convert all results to array of details
             $saleDetails = array_map(function ($row) {
                 $item = (array) $row;
+                $itemId = $item['itemid'] ?? $item['ITEMID'] ?? null;
+                $itemName = $item['itemname'] ?? $item['ITEMNAME'] ?? null;
+                $uom = $item['uom'] ?? $item['UOM'] ?? null;
+
                 return [
-                    'prod_cd' => $item['prod_cd'] ?? $item['PROD_CD'] ?? null,
-                    'prod_desc' => $item['prod_desc'] ?? $item['PROD_DESC'] ?? null,
-                    'shadow_cd' => $item['shadow_cd'] ?? $item['SHADOW_CD'] ?? null,
-                    'prodd_desc' => $item['prodd_desc'] ?? $item['PRODD_DESC'] ?? null,
-                    'total_qty' => $item['total_qty'] ?? $item['TOTAL_QTY'] ?? 0,
-                    'max_rate' => $item['max_rate'] ?? $item['MAX_RATE'] ?? 0,
-                    'total_amt' => $item['total_amt'] ?? $item['TOTAL_AMT'] ?? 0,
-                    'tax' => $item['tax'] ?? $item['TAX'] ?? 0,
-                    'total_tax' => $item['total_tax'] ?? $item['TOTAL_TAX'] ?? 0,
-                    'total_atax' => $item['total_atax'] ?? $item['TOTAL_ATAX'] ?? 0,
-                    'total_aftertax' => $item['total_aftertax'] ?? $item['TOTAL_AFTERTAX'] ?? 0,
-                    'uom2' => $item['uom2'] ?? $item['UOM2'] ?? null,
-                    'desc2' => $item['desc2'] ?? $item['DESC2'] ?? null,
-                    'total_qty2' => $item['total_qty2'] ?? $item['TOTAL_QTY2'] ?? 0,
-                    'max_price2' => $item['max_price2'] ?? $item['MAX_PRICE2'] ?? 0,
-                    'total_amount2' => $item['total_amount2'] ?? $item['TOTAL_AMOUNT2'] ?? 0,
-                    'tax2' => $item['tax2'] ?? $item['TAX2'] ?? 0,
-                    'total_tax2' => $item['total_tax2'] ?? $item['TOTAL_TAX2'] ?? 0,
-                    'total_atax2' => $item['total_atax2'] ?? $item['TOTAL_ATAX2'] ?? 0,
-                    'total_aftertax2' => $item['total_aftertax2'] ?? $item['TOTAL_AFTERTAX2'] ?? 0,
+                    'itemid' => $itemId,
+                    'itemname' => $itemName,
+                    'prod_cd' => $itemId,
+                    'prod_desc' => $itemName,
+                    'hs_code' => $item['hs_code'] ?? $item['HS_CODE'] ?? null,
+                    'uom' => $uom,
+                    'uom2' => $uom,
+                    'total_qty' => (float) ($item['total_qty'] ?? $item['TOTAL_QTY'] ?? 0),
+                    'total_qty2' => (float) ($item['total_qty'] ?? $item['TOTAL_QTY'] ?? 0),
+                    'max_rate' => (float) ($item['max_rate'] ?? $item['MAX_RATE'] ?? 0),
+                    'max_price2' => (float) ($item['max_rate'] ?? $item['MAX_RATE'] ?? 0),
+                    'total_amt' => (float) ($item['total_amt'] ?? $item['TOTAL_AMT'] ?? 0),
+                    'total_amount2' => (float) ($item['total_amt'] ?? $item['TOTAL_AMT'] ?? 0),
+                    'tax' => (float) ($item['tax'] ?? $item['TAX'] ?? 0),
+                    'tax2' => (float) ($item['tax'] ?? $item['TAX'] ?? 0),
+                    'total_tax' => (float) ($item['total_tax'] ?? $item['TOTAL_TAX'] ?? 0),
+                    'total_tax2' => (float) ($item['total_tax'] ?? $item['TOTAL_TAX'] ?? 0),
+                    'total_atax' => (float) ($item['total_atax'] ?? $item['TOTAL_ATAX'] ?? 0),
+                    'total_atax2' => (float) ($item['total_atax'] ?? $item['TOTAL_ATAX'] ?? 0),
+                    'total_aftertax' => (float) ($item['total_aftertax'] ?? $item['TOTAL_AFTERTAX'] ?? 0),
+                    'total_aftertax2' => (float) ($item['total_aftertax'] ?? $item['TOTAL_AFTERTAX'] ?? 0),
                 ];
             }, $results);
 
@@ -297,6 +340,7 @@ class SalesController extends Controller
         }
     }
 
+    /* FBR posting functionality removed. The application is print-only.
 
     public function postToFBR($inv_no, ?string $traceId = null)
     {
@@ -313,16 +357,16 @@ class SalesController extends Controller
             Log::warning('hsp_code not found in session; falling back to 002 for postToFBR', ['invoice' => $inv_no]);
         }
 
-        // Validate STRN and already-posted state before sending to FBR
+        // Validate STRN before sending to FBR
         $checkResult = DB::connection('oracle')->select(
-            "SELECT STRN FROM mas_sal_mst3 WHERE INV_NO = :inv_no",
-            ['inv_no' => $inv_no]
+            "SELECT STRN FROM Sal_mst3 WHERE hsp_code = :hsp_code AND sal_cd = :inv_no",
+            ['hsp_code' => $hspCode, 'inv_no' => $inv_no]
         );
 
         if (empty($checkResult)) {
             return response()->json([
                 'success' => false,
-                'error' => 'Invoice not found in SAL_MST.',
+                'error' => 'Invoice not found in SAL_MST3.',
             ], 404);
         }
 
@@ -340,50 +384,47 @@ class SalesController extends Controller
             ], 400);
         }
 
-        // $alreadyPostedFlag = DB::connection('oracle')->select(
-        //     "SELECT FBR_CHK FROM mas_sal_mst3 WHERE INV_NO = :inv_no",
-        //     ['inv_no' => $inv_no]
-        // );
-        // if ($alreadyPostedFlag) {
-        //     Log::info('FBR POST skipped (already posted)', [
-        //         'trace_id' => $traceId,
-        //         'invoice_no' => $inv_no,
-        //     ]);
-
-        //     return response()->json([
-        //         'success' => false,
-        //         'error' => 'This invoice has already been posted to FBR',
-        //         'alreadyPosted' => true,
-        //     ], 400);
-        // }
-
-        // Get invoice data with enhanced query
-        $sql = "SELECT h.hsp_code, h.hsp_desc, a.sal_cd, a.sal_date, a.cus_cd, c.cmp_desc,
-                           a.ntn, a.strn, a.name, a.nic, a.nicname, a.fname,
-                           b.prod_cd, d.prod_desc, b.shadow_cd, e.prodd_desc, d.hs_code,
-                           SUM(b.sald_qty) as total_qty, MAX(b.sald_rate) as max_rate,
-                           SUM(b.sald_amt) as total_amt, SUM(b.tax) as tax,
-                           SUM(b.atax) as total_atax, SUM(b.ttax) as total_tax, SUM(b.aftertax) as total_aftertax,
-                           b.uom2, b.desc2, SUM(b.qty2) as total_qty2,
-                           MAX(b.price2) as max_price2, SUM(b.amount2) as total_amount2,
-                           SUM(b.tax2) as tax2, SUM(b.ttax2) as total_tax2, SUM(b.atax2) as total_atax2,
-                           SUM(b.aftertax2) as total_aftertax2
-                    FROM mas_sal_mst3 a, sal_dtl3 b, mas_km_customer c, mas_prod_mst d, mas_prod_dtl e, mas_hospital h
-                    WHERE a.hsp_code = b.hsp_code
-                      AND a.sal_cd = b.sald_cd
-                      AND a.cus_cd = c.cmp_cd
-                      AND a.sal_cd = :sal_cd
-                      AND b.prod_cd = d.prod_cd
-                      AND b.shadow_cd = e.shadow_cd
-                      AND b.prod_cd = e.prodd_cd
-                      AND d.prod_cd = e.prodd_cd
-                      AND a.hsp_code = h.hsp_code
-                      AND a.hsp_code = :hsp_code
-                      AND b.hsp_code = :hsp_code
-                    GROUP BY h.hsp_code, h.hsp_desc, a.sal_cd, a.sal_date, a.cus_cd, c.cmp_desc,
-                             a.ntn, a.strn, a.name, a.nic, a.nicname, a.fname,
-                             b.prod_cd, b.shadow_cd, d.prod_desc, e.prodd_desc, d.hs_code,
-                             b.uom2, b.desc2";
+        // Get invoice data with the updated query
+        $sql = "SELECT h.hsp_code,
+                       h.hsp_desc,
+                       a.sal_cd,
+                       a.sal_date,
+                       a.cus_cd,
+                       a.ntn,
+                       a.strn,
+                       a.name,
+                       a.nic,
+                       h2.add1 h2_add1,
+                       h2.cellno h2_cellno,
+                       h2.comp h2_comp,
+                       h2.prov,
+                       b.itemid,
+                       b.itemname,
+                       b.uom,
+                       b.hs_code,
+                       a.cus_type,
+                       SUM(b.qty) total_qty,
+                       MAX(b.rate) max_rate,
+                       SUM(b.bamount) total_amt,
+                       SUM(b.tax) tax,
+                       SUM(b.atax) total_atax,
+                       SUM(b.ttax) total_tax,
+                       SUM(b.aftertax) total_aftertax
+                FROM Sal_mst3 a,
+                     Sal_dtl3 b,
+                     hospital h,
+                     hospital2 h2
+                WHERE a.hsp_code = b.hsp_code
+                  AND a.sal_cd = b.sald_cd
+                  AND a.sal_cd = :sal_cd
+                  AND a.hsp_code = :hsp_code
+                  AND b.hsp_code = :hsp_code
+                  AND a.hsp_code = h.hsp_code
+                  AND h2.hsp_code = h.hsp_code
+                GROUP BY h.hsp_code, h.hsp_desc, a.sal_cd, a.sal_date,
+                         a.cus_cd, a.ntn, a.strn, a.name, a.nic, a.cus_type,
+                         b.itemid, b.itemname, b.uom, b.hs_code,
+                         h2.add1, h2.cellno, h2.comp, h2.prov";
 
         $results = DB::connection('oracle')->select($sql, [
             'sal_cd' => $inv_no,
@@ -474,36 +515,36 @@ class SalesController extends Controller
             'sellerAddress' => 'Karachi Pakistan',
             'buyerNTNCNIC' => $buyerNTNFirst7,
 
-            'buyerBusinessName' => (string) $getValue($header, 'cmp_desc', ''),
-            'buyerProvince' => 'Sindh',
-            'buyerAddress' => 'Sindh', //(string) $getValue($header, 'nicname', ''),
+            'buyerBusinessName' => (string) $getValue($header, 'h2_comp', $getValue($header, 'name', '')),
+            'buyerProvince' => (string) $getValue($header, 'prov', 'Sindh'),
+            'buyerAddress' => (string) $getValue($header, 'h2_add1', 'Sindh'),
             'invoiceRefNo' => (string) $getValue($header, 'sal_cd', $inv_no),
             'scenarioId' => ($buyerRegistrationType === 'Registered') ? 'SN001' : 'SN002',
             'buyerRegistrationType' => $buyerRegistrationType,
             'items' => []
         ];
 
-        // Add line items (merge rows having same prod_cd and sald_rate/max_rate)
+        // Add line items (merge rows having the same itemid and rate)
         $aggregatedItems = [];
         foreach ($rows as $item) {
-            $prodCd = (string) $getValue($item, 'prod_cd', '');
+            $itemId = (string) $getValue($item, 'itemid', '');
             $saleRate = (float) $getValue($item, 'max_rate', 0);
-            $groupKey = $prodCd . '|' . number_format($saleRate, 4, '.', '');
+            $groupKey = $itemId . '|' . number_format($saleRate, 4, '.', '');
 
-            $valueExSt = (float) $getValue($item, 'total_amount2', 0);
-            $salesTax = (float) $getValue($item, 'tax2', 0);
-            $extraTax = (float) $getValue($item, 'total_atax2', 0);
-            $totalTax = (float) $getValue($item, 'total_tax2', 0);
+            $valueExSt = (float) $getValue($item, 'total_amt', 0);
+            $salesTax = (float) $getValue($item, 'tax', 0);
+            $extraTax = (float) $getValue($item, 'total_atax', 0);
+            $totalTax = (float) $getValue($item, 'total_tax', 0);
             $furtherTax = max(0, $totalTax - $salesTax - $extraTax);
-            $quantity = (float) $getValue($item, 'total_qty2', 0);
+            $quantity = (float) $getValue($item, 'total_qty', 0);
             $totalValues = (float) $getValue($item, 'total_aftertax', 0);
 
             if (!isset($aggregatedItems[$groupKey])) {
                 $aggregatedItems[$groupKey] = [
                     'hsCode' => (string) $getValue($item, 'hs_code', ''),
-                    'productDescription' => (string) $getValue($item, 'prod_desc', '') . ' ' . (string) $getValue($item, 'shadow_cd', ''),
+                    'productDescription' => (string) $getValue($item, 'itemname', ''),
                     'rateRaw' => $saleRate,
-                    'uoM' => (string) $getValue($item, 'uom2', 'KG'),
+                    'uoM' => (string) $getValue($item, 'uom', 'KG'),
                     'quantityRaw' => 0.0,
                     'totalValuesRaw' => 0.0,
                     'valueSalesExcludingSTRaw' => 0.0,
@@ -624,10 +665,10 @@ class SalesController extends Controller
             curl_close($curl);
             // echo $response;
 
-            /* Get HTTP status code */
+            // Get HTTP status code
             $statusCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
 
-            /* Optional: check curl error */
+            // Optional: check curl error
             $curlError = curl_error($curl);
 
             curl_close($curl);
@@ -672,8 +713,8 @@ class SalesController extends Controller
                     // Update SALES_MST table with FBR invoice number and delivery date
                     $deliveryDate = now()->format('m/d/Y g:i:s A');
                     DB::connection('oracle')->statement(
-                        "UPDATE mas_sal_mst3 SET pr = :fbr_invno, sal_delv_dt = TO_DATE(:sal_delv_dt, 'MM/DD/YYYY HH:MI:SS AM') WHERE sal_cd = :inv_no",
-                        ['fbr_invno' => $fbr_invoice_number, 'sal_delv_dt' => $deliveryDate, 'inv_no' => $inv_no]
+                        "UPDATE Sal_mst3 SET pr = :fbr_invno, sal_delv_dt = TO_DATE(:sal_delv_dt, 'MM/DD/YYYY HH:MI:SS AM') WHERE hsp_code = :hsp_code AND sal_cd = :inv_no",
+                        ['fbr_invno' => $fbr_invoice_number, 'sal_delv_dt' => $deliveryDate, 'hsp_code' => $hspCode, 'inv_no' => $inv_no]
                     );
 
                     Log::info('FBR POST database updated', [
@@ -705,22 +746,5 @@ class SalesController extends Controller
                 'payload' => $payload
             ], 500);
         }
-    }
-
-    public function postToFbrApi(Request $request)
-    {
-        $invoiceNo = trim((string) $request->input('invoice_no', ''));
-        $traceId = 'fbr_' . str_replace('.', '', uniqid('', true));
-
-        Log::info('FBR API endpoint called', [
-            'trace_id' => $traceId,
-            'invoice_no' => $invoiceNo,
-            'request_data' => $request->all(),
-        ]);
-
-        if ($invoiceNo === '') {
-            return response()->json(['success' => false, 'error' => 'Invoice number is required'], 400);
-        }
-        return $this->postToFBR($invoiceNo, $traceId);
-    }
+    */
 }
